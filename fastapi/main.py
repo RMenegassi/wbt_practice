@@ -19,7 +19,7 @@ class UserBase(BaseModel):
     address: str
 class UserCreate(UserBase):
     password: str
-class User(UserBase):
+class User(UserCreate):
     id: int
 
 class AnimalBase(BaseModel):
@@ -67,3 +67,84 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 app = FastAPI()
 
+# User CRUD Operations
+
+# Create an user on DB
+@app.post("/users/", response_model = User)
+def create_user(user: UserCreate, db: Session = Depends(get_db)):
+    db_user = db.query(UserDB).filter(UserDB.email == user.email).first()
+
+    if db_user:
+        raise HTTPException(status_code = 400, detail = "Email already registered")
+
+    hashed_password = pwd_context.hash(user.password)
+    db_user = UserDB(
+        name = user.name,
+        surname = user.surname,
+        address = user.address,
+        email = user.email,
+        password = hashed_password,
+        role = user.role
+    )
+
+    try:
+        db.add(db_user)
+        db.commit()
+        db.refresh(db_user)
+        return db_user
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code = 400, detail = str(e))
+
+# Return list with all users
+@app.get("/users/", response_model = List[User])
+def read_all_users(db: Session = Depends(get_db)):
+    db_users = db.query(UserDB).all()
+
+    return db_users
+
+# Return specific user by ID
+@app.get("/users/{user_id}", response_model = User)
+def read_user(user_id: int, db: Session = Depends(get_db)):
+    db_user = db.query(UserDB).filter(UserDB.id == user_id).first()
+
+    if db_user is None:
+        raise HTTPException(status_code = 400, detail = "User not found")
+
+    return db_user
+
+# Delete an user
+@app.delete("/users/{user_id}", response_model = int)
+def delete_user(user_id: int, db: Session = Depends(get_db)):
+    db_user = db.query(UserDB).filter(UserDB.id == user_id).first()
+
+    if db_user is None:
+        raise HTTPException(status_code = 400, detail= "User not found")
+
+    db.delete(db_user)
+    db.commit()
+
+    return db_user.id
+
+# Update an User
+@app.patch("/users/", response_model = User)
+def update_user(user: User, db: Session = Depends(get_db)):
+    db_user = db.query(UserDB).filter(UserDB.id == user.id)
+
+    if db_user.first() is None:
+        raise HTTPException(status_code = 400, detail = "User not found")
+
+    db_user.update({
+        UserDB.address: user.address,
+        UserDB.email: user.email,
+        UserDB.name: user.name,
+        UserDB.surname: user.surname,
+        UserDB.password: user.password,
+        UserDB.role: user.role
+    })
+
+    db_user = db_user.first()
+    db.commit()
+    db.refresh(db_user)
+
+    return db_user
