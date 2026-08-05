@@ -67,7 +67,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 app = FastAPI()
 
-# User CRUD Operations
+# User CRUD Routes
 
 # Create an user on DB
 @app.post("/users/", response_model = User)
@@ -121,8 +121,12 @@ def delete_user(user_id: int, db: Session = Depends(get_db)):
     if db_user is None:
         raise HTTPException(status_code = 400, detail= "User not found")
 
-    db.delete(db_user)
-    db.commit()
+    try:
+        db.delete(db_user)
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code = 400, detail= str(e))
 
     return db_user.id
 
@@ -134,17 +138,27 @@ def update_user(user: User, db: Session = Depends(get_db)):
     if db_user.first() is None:
         raise HTTPException(status_code = 400, detail = "User not found")
 
+    hashed_password = pwd_context.hash(user.password)
+
     db_user.update({
         UserDB.address: user.address,
         UserDB.email: user.email,
         UserDB.name: user.name,
         UserDB.surname: user.surname,
-        UserDB.password: user.password,
+        UserDB.password: hashed_password,
         UserDB.role: user.role
     })
 
     db_user = db_user.first()
-    db.commit()
-    db.refresh(db_user)
+
+    try:
+        db.commit()
+        db.refresh(db_user)
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code = 400, detail = str(e))
+    
 
     return db_user
+
+
