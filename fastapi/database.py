@@ -17,17 +17,17 @@ class InfoRole(str, Enum):
     user = "user"
 
 class AnimalStatus(str, Enum):
-    available = "Available"
-    reserved = "Reserved"
-    sold = "Sold"
+    Available = "Available"
+    Reserved = "Reserved"
+    Sold = "Sold"
 
 class OrderStatus(str, Enum):
-    processing = "Processing"
-    completed = "Completed"
+    Processing = "Processing"
+    Completed = "Completed"
 
 class OrderType(str, Enum):
-    animal = "Animal"
-    product = "Product"
+    Animal = "Animal"
+    Product = "Product"
 
 # SQLAlchemy Models
 class UserDB(Base):
@@ -57,14 +57,14 @@ class AnimalsDB(Base):
     description = Column(String(255), nullable = False)
     age = Column(Integer, nullable = False)
     price = Column(DECIMAL(10,2), nullable = False)
-    status = Column(SQLEnum(AnimalStatus), nullable = False, default = AnimalStatus.available)
+    status = Column(SQLEnum(AnimalStatus), nullable = False, default = AnimalStatus.Available)
     type = Column(String(24), nullable = False)
     breed = Column(String(24), nullable = False)
 
 class OrdersDB(Base):
     __tablename__ = "orders"
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    status = Column(SQLEnum(OrderStatus), nullable = False, default = OrderStatus.completed)
+    status = Column(SQLEnum(OrderStatus), nullable = False, default = OrderStatus.Processing)
     price = Column(DECIMAL(10,2), nullable = False)
     quantity = Column(Integer, nullable = False)
     type = Column(SQLEnum(OrderType), nullable = False)

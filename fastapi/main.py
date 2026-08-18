@@ -131,9 +131,9 @@ def delete_user(user_id: int, db: Session = Depends(get_db)):
     return db_user.id
 
 # Update an User
-@app.patch("/users/", response_model = User)
-def update_user(user: User, db: Session = Depends(get_db)):
-    db_user = db.query(UserDB).filter(UserDB.id == user.id)
+@app.patch("/users/{user_id}", response_model = User)
+def update_user(user_id: int, user: User, db: Session = Depends(get_db)):
+    db_user = db.query(UserDB).filter(UserDB.id == user_id)
 
     if db_user.first() is None:
         raise HTTPException(status_code = 400, detail = "User not found")
@@ -162,3 +162,96 @@ def update_user(user: User, db: Session = Depends(get_db)):
     return db_user
 
 
+
+# Animals CRUD Routes
+
+# Create an animal
+@app.post("/animals/", response_model = Animal)
+def create_animal(animal: AnimalBase, db: Session = Depends(get_db)):
+    db_animal = db.query(AnimalsDB).filter(AnimalsDB.name == animal.name).first()
+
+    if db_animal:
+        raise HTTPException(status_code = 400, detail = "Animal already exist")
+
+    db_animal = AnimalsDB(
+        name = animal.name,
+        description = animal.description,
+        age = animal.age,
+        price = animal.price,
+        status = animal.status,
+        type = animal.type,
+        breed = animal.breed
+    )
+
+    try:
+        db.add(db_animal)
+        db.commit()
+        db.refresh(db_animal)
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code = 400, detail = str(e))
+
+    return db_animal
+
+# Update an animal
+@app.patch("/animals/{animal_id}", response_model = Animal)
+def update_animal(animals_id: int, animal: Animal, db: Session = Depends(get_db)):
+    db_animal = db.query(AnimalsDB).filter(AnimalsDB.id == animals_id)
+
+    if db_animal.first() is None:
+        raise HTTPException(status_code = 400, detail = "Animal not found")
+
+    db_animal.update({
+        AnimalsDB.name: animal.name,
+        AnimalsDB.description: animal.description,
+        AnimalsDB.age: animal.age,
+        AnimalsDB.price: animal.price,
+        AnimalsDB.status: animal.status,
+        AnimalsDB.type: animal.type,
+        AnimalsDB.breed: animal.breed
+        }
+    )
+
+    db_animal = db_animal.first()
+
+    try:
+        db.commit()
+        db.refresh(db_animal)
+    except Exception as e:
+        raise HTTPException(status_code = 400, detail = str(e))
+
+    return db_animal
+
+# Delete an animal
+@app.delete("/animals/{animal_id}", response_model = int)
+def remove_animal(animal_id: int, db: Session = Depends(get_db)):
+    db_animal =  db.query(AnimalsDB).filter(AnimalsDB.id == animal_id).first()
+
+    if db_animal is None:
+       raise HTTPException(status_code = 400, detail= "Animal not found")
+
+    try:
+       db.delete(db_animal)
+       db.commit()
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code = 400, detail= str(e))
+
+    return db_animal.id
+
+# Return an animal
+@app.get("/animals/{animals_id}", response_model = Animal)
+def read_animal(animals_id: int, db: Session = Depends(get_db)):
+    db_animal = db.query(AnimalsDB).filter(AnimalsDB.id == animals_id).first()
+
+    if db_animal is None:
+       raise HTTPException(status_code = 400, detail= "Animal not found")
+
+    return db_animal
+
+# Return a list with all animals
+@app.get("/animals/", response_model = List[Animal])
+def read_all_animals(db: Session = Depends(get_db)):
+    db_animals = db.query(AnimalsDB).all()
+
+    return db_animals
