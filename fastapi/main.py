@@ -255,3 +255,91 @@ def read_all_animals(db: Session = Depends(get_db)):
     db_animals = db.query(AnimalsDB).all()
 
     return db_animals
+
+# Products CRUD Routes
+
+
+@app.post("/products/", response_model = Product)
+def create_product(product: ProductBase, db: Session = Depends(get_db)):
+    db_product = db.query(ProductsDB).filter(ProductsDB.name == product.name).first()
+
+    if db_product:
+        raise HTTPException(status_code = 400, detail= "Product already exist")
+
+    db_product = ProductsDB(
+        name = product.name,
+        price = product.price,
+        quantity = product.quantity,
+        description = product.description,
+        origin = product.origin,
+        type = product.type
+    )
+
+    try:
+        db.add(db_product)
+        db.commit()
+        db.refresh(db_product)
+
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code = 400, detail = str(e))
+
+    return db_product
+
+@app.get("/products/{product_id}", response_model = Product)
+def read_product(product_id: int, db: Session = Depends(get_db)):
+    db_product = db.query(ProductsDB).filter(ProductsDB.id == product_id).first()
+
+    if db_product is None:
+        raise HTTPException(status_code = 400, detail = "Product not found")
+
+    return db_product
+
+@app.get("/products/", response_model = List[Product])
+def read_all_products(db: Session = Depends(get_db)):
+    db_products = db.query(ProductsDB).all()
+
+    return db_products
+
+@app.patch("/products/{product_id}", response_model = Product)
+def update_product(product_id: int, product: Product, db: Session = Depends(get_db)):
+    db_product = db.query(ProductsDB).filter(ProductsDB.id == product_id)
+
+    if db_product.first() is None:
+        raise HTTPException(status_code = 400, detail = "Product not found")
+
+    db_product.update({
+        ProductsDB.id: product.id,
+        ProductsDB.name: product.name,
+        ProductsDB.origin: product.origin,
+        ProductsDB.description: product.description,
+        ProductsDB.price: product.price,
+        ProductsDB.quantity: product.quantity,
+        ProductsDB.type: product.type
+    })
+
+    db_product = db_product.first()
+
+    try:
+        db.commit()
+        db.refresh(db_product)
+    except Exception as e:
+        raise HTTPException(status_code = 400, detail = str(e))
+
+    return db_product
+
+@app.delete("/products/{product_id}", response_model = int)
+def delete_product(product_id: int, db: Session = Depends(get_db)):
+    db_product = db.query(ProductsDB).filter(ProductsDB.id == product_id).first()
+
+    if db_product is None:
+        raise HTTPException(status_code = 400, detail = "Product not found")
+
+    try:
+        db.delete(db_product)    
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code = 400, detail = str(e))
+
+    return db_product.id
